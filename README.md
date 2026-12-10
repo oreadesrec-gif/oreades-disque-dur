@@ -16,8 +16,9 @@ lorsqu'ils sont débranchés. Fonctionne sous Windows et sous Mac.
 
 ## Lancer le logiciel
 
-Le plus simple : téléchargez la dernière version sur la page
-[Releases](../../releases/latest), décompressez-la et double-cliquez sur
+Le plus simple : sur GitHub, ouvrez l'onglet **Actions** du dépôt, cliquez sur
+l'exécution la plus récente et téléchargez en bas de page le fichier
+correspondant à votre ordinateur. Décompressez-le et double-cliquez sur
 `CatalogueDisques`. Aucune installation n'est nécessaire. Le logiciel n'étant
 pas signé, Windows et macOS affichent un avertissement à la première ouverture
 (Windows : « Informations complémentaires » puis « Exécuter quand même » ;
