@@ -10,7 +10,20 @@ lorsqu'ils sont débranchés. Fonctionne sous Windows et sous Mac.
 - Quand un disque est rebranché, il est reconnu (même si sa lettre de lecteur a
   changé) et le bouton « Mettre à jour » actualise son contenu.
 
+- Le bouton « Étiquette QR » imprime une étiquette à coller sur le disque : la
+  scanner avec un téléphone affiche le nom du disque et ses dossiers principaux
+  avec leur taille, sans connexion et sans ordinateur.
+
 ## Lancer le logiciel
+
+Le plus simple : téléchargez la dernière version sur la page
+[Releases](../../releases/latest), décompressez-la et double-cliquez sur
+`CatalogueDisques`. Aucune installation n'est nécessaire. Le logiciel n'étant
+pas signé, Windows et macOS affichent un avertissement à la première ouverture
+(Windows : « Informations complémentaires » puis « Exécuter quand même » ;
+Mac : clic droit sur l'application puis « Ouvrir »).
+
+Autre possibilité, depuis le code source :
 
 Avec Python 3.8 ou plus récent (<https://www.python.org/downloads/>), sans rien
 d'autre à installer :
@@ -21,9 +34,6 @@ d'autre à installer :
 L'interface s'ouvre dans le navigateur. Rien n'est envoyé sur Internet : le
 logiciel ne répond qu'à votre propre ordinateur. Le bouton « Quitter le
 logiciel » l'arrête.
-
-Des versions sans Python (`.exe` pour Windows, `.app` pour Mac) sont construites
-automatiquement par GitHub Actions à chaque modification.
 
 ## Bon à savoir
 

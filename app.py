@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import core
+from qrlib import QRCODE_JS
 from ui import PAGE
 
 PORT = 8765
@@ -80,6 +81,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/":
             return self._send(200, PAGE.replace("__TOKEN__", TOKEN).encode("utf-8"),
                               "text/html; charset=utf-8")
+        if url.path == "/qrcode.js":
+            return self._send(200, QRCODE_JS.encode("utf-8"), "text/javascript; charset=utf-8")
         if url.path == "/api/ping":
             return self._send(200, {"app": "catalogue-disques"})
         if not self._authorized():

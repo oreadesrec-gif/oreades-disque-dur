@@ -83,6 +83,18 @@ PAGE = r"""<!DOCTYPE html>
   .welcome { max-width: 560px; margin: 40px auto; color: var(--muted); }
   .welcome h2 { color: var(--text); }
   #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 8px; display: none; max-width: 80vw; }
+  .label { background: #fff; color: #000; border: 1px solid var(--line); border-radius: 10px; padding: 24px; max-width: 420px; text-align: center; }
+  .label h3 { margin: 0 0 4px; font-size: 22px; word-break: break-word; }
+  .label .sub { font-size: 13px; margin-bottom: 12px; }
+  .label svg { width: 100%; height: auto; display: block; }
+  .label .hint { font-size: 12px; margin-top: 10px; }
+  .labelacts { display: flex; gap: 8px; margin: 0 0 16px; }
+  @media print {
+    aside, #top, #scanbar, #toast, .noprint { display: none !important; }
+    body { background: #fff; display: block; }
+    #content { padding: 0; overflow: visible; }
+    .label { border: 0; margin: 0 auto; }
+  }
   @media (max-width: 760px) { body { flex-direction: column; } aside { width: auto; max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--line); } }
 </style>
 </head>
@@ -111,6 +123,7 @@ PAGE = r"""<!DOCTYPE html>
   <div id="content"></div>
 </main>
 <div id="toast" role="status"></div>
+<script src="/qrcode.js"></script>
 <script>
 const TOKEN = "__TOKEN__";
 const $ = id => document.getElementById(id);
@@ -215,6 +228,7 @@ async function refresh() {
   } catch (e) { return; }
   renderSide();
   renderScan();
+  if (view.label) return;
   if (!view.search && !listing) renderContent();
   else if (!view.search) renderHead();
 }
@@ -253,6 +267,7 @@ function headNode(d) {
     el("div", { class: "info" }, el("h2", {}, d.name), ...lines),
     el("div", { class: "acts" },
       el("button", { class: "primary", disabled: busy || !d.connected_path, title: d.connected_path ? "" : "Branchez le disque pour le mettre à jour", onclick: () => scan(d.connected_path) }, "Mettre à jour"),
+      el("button", { disabled: !d.last_scan, onclick: () => showLabel(d) }, "Étiquette QR"),
       el("button", { onclick: () => renameDisk(d) }, "Renommer"),
       el("button", { class: "danger", disabled: busy, onclick: () => deleteDisk(d) }, "Retirer du catalogue")));
 }
@@ -321,6 +336,52 @@ function renderContent() {
   c.replaceChildren(...nodes);
 }
 
+// Texte contenu dans le QR code : lisible par n'importe quel téléphone, sans
+// connexion. Limité en longueur pour que le code reste facile à scanner.
+function labelText(d, entries) {
+  const MAX = 900, enc = new TextEncoder();
+  const dirs = entries.filter(e => e.is_dir).sort((a, b) => b.size - a.size);
+  const loose = entries.length - dirs.length;
+  let text = d.name + "\n" + fmtSize(d.used) + " · " + fmtCount(d.nfiles) + " fichiers\nCatalogue du " + fmtDate(d.last_scan).slice(0, 10) + "\n";
+  let shown = 0;
+  for (const e of dirs) {
+    const line = "\n" + e.name + " : " + fmtSize(e.size);
+    if (enc.encode(text + line).length > MAX) break;
+    text += line;
+    shown++;
+  }
+  if (shown < dirs.length) text += "\n… et " + (dirs.length - shown) + " autre(s) dossier(s)";
+  if (loose) text += "\n+ " + fmtCount(loose) + " fichier(s) à la racine";
+  return { text, shown, total: dirs.length };
+}
+
+async function showLabel(d) {
+  let root;
+  try { root = await api("/api/browse?disk=" + d.id + "&parent=0"); }
+  catch (e) { toast(e.message); return; }
+  const info = labelText(d, root.entries);
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+  const qr = qrcode(0, "L");
+  qr.addData(info.text);
+  qr.make();
+  const box = el("div", {});
+  box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
+  listing = null;
+  view = { disk: d.id, parent: 0, search: "", label: true };
+  $("content").replaceChildren(
+    el("div", { class: "labelacts noprint" },
+      el("button", { onclick: () => openDisk(d.id, 0) }, "‹ Retour"),
+      el("button", { class: "primary", onclick: () => window.print() }, "Imprimer l'étiquette")),
+    el("div", { class: "label" },
+      el("h3", {}, d.name),
+      el("div", { class: "sub" }, fmtSize(d.used) + " · catalogue du " + fmtDate(d.last_scan).slice(0, 10)),
+      box,
+      el("div", { class: "hint" }, "Scannez avec l'appareil photo du téléphone pour voir le contenu.")),
+    el("p", { class: "note noprint" }, "Le QR code contient le nom du disque et ses dossiers principaux avec leur taille" +
+      (info.shown < info.total ? " (les " + info.shown + " plus gros sur " + info.total + ")" : "") +
+      ", tels qu'ils étaient à la dernière mise à jour. Réimprimez l'étiquette si le contenu change beaucoup."));
+}
+
 async function renameDisk(d) {
   const name = prompt("Nom du disque dans le catalogue :", d.name);
   if (!name || !name.trim()) return;
@@ -353,6 +414,7 @@ async function runSearch() {
     return;
   }
   view.search = text;
+  view.label = false;
   renderSide();
   let data;
   try { data = await api("/api/search?q=" + encodeURIComponent(text) + "&dirs=" + ($("dirsonly").checked ? 1 : 0)); }
