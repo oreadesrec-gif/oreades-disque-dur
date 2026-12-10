@@ -1,0 +1,51 @@
+name: Construire les exécutables
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: CatalogueDisques-Windows
+          - os: macos-latest
+            artifact: CatalogueDisques-Mac
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Autotest
+        run: python app.py --selftest
+      - name: Construire
+        run: |
+          python -m pip install pyinstaller
+          pyinstaller --noconfirm --onefile --windowed --name CatalogueDisques app.py
+      - name: Archiver (Windows)
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path dist/CatalogueDisques.exe -DestinationPath ${{ matrix.artifact }}.zip
+      - name: Archiver (Mac)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent dist/CatalogueDisques.app ${{ matrix.artifact }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}.zip
+      - name: Publier dans la version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes || true
+          gh release upload "$GITHUB_REF_NAME" "${{ matrix.artifact }}.zip" --clobber
